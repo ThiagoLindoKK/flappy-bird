@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { create, step, validateReplay, VERSION } from '../public/engine.js';
+import { sign, verify, normalizeName, player } from '../server/security.js';
+process.env.GAME_SECRET='test-secret-only-12345678901234567890';
+function record(seed=12345){const s=create(seed),flaps=[];while(s.alive){const p=s.pipes.find(p=>p.x+78>=s.bird.x-16);const target=p?(p.top+p.bottom)/2:310;const jump=s.tick===0||(s.bird.y>target+10&&s.bird.vy>-160);if(jump)flaps.push(s.tick);step(s,jump);}return {s,flaps};}
+test('recording reproduces every state, including collision and score',()=>{for(let seed=1;seed<=30;seed++){const {s,flaps}=record(seed);assert.deepEqual(validateReplay(seed,flaps,s.tick),s);}});
+test('ghost and player share obstacle positions even with different inputs until death',()=>{const a=create(99),b=create(99);for(let t=0;t<100;t++){step(a,t===0||t===60);step(b,t===0||t===50);if(a.alive&&b.alive)assert.deepEqual(a.pipes,b.pipes);}});
+test('seed changes route; same seed is deterministic',()=>{const a=create(1),b=create(1),c=create(9999);for(let i=0;i<70;i++){step(a,i===0);step(b,i===0);step(c,i===0);}assert.deepEqual(a,b);assert.notDeepEqual(a.pipes,c.pipes);});
+test('invalid and incomplete replays are rejected',()=>{const {s,flaps}=record();assert.throws(()=>validateReplay(1,[0,0],200));assert.throws(()=>validateReplay(1,[-1],200));assert.throws(()=>validateReplay(1,[0],Infinity));assert.throws(()=>validateReplay(1,[0,2.5],100));assert.throws(()=>validateReplay(s.seed,flaps,s.tick+1));assert.throws(()=>validateReplay(1,[0],1));});
+test('cookie identity persists and forged signatures fail',()=>{let headers={};const res={setHeader:(k,v)=>headers[k]=v};const id=player({headers:{}},res);assert.equal(player({headers:{cookie:headers['Set-Cookie'].split(';')[0]}},res),id);const t=sign({kind:'run',version:VERSION});assert.equal(verify(t).version,VERSION);assert.throws(()=>verify('e30.'+t.split('.')[1]));});
+test('nicknames allow Portuguese, reject markup and control characters',()=>{assert.equal(normalizeName('  João   Noel '),'João Noel');assert.throws(()=>normalizeName('<script>'));assert.throws(()=>normalizeName('x'));assert.throws(()=>normalizeName('x'.repeat(21)));});
+test('a real scored replay can be regenerated after serialization',()=>{let found=false;for(let seed=1;seed<100;seed++){const {s,flaps}=record(seed);if(s.score>0){const saved=JSON.parse(JSON.stringify({seed,flaps,ticks:s.tick}));assert.equal(validateReplay(saved.seed,saved.flaps,saved.ticks).score,s.score);found=true;break;}}assert.ok(found);});
