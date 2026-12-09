@@ -52,13 +52,19 @@ export function apply(r,id,action,body,p,now){
    const jumps=inputs(body.flaps||[]),dashes=inputs(body.actions||[]);
    if(me.sim.tick===0&&jumps[0]!==0)throw fault('Primeiro pulo ausente.');
    let j=0,d=0;
-   while(me.sim.alive&&me.sim.tick<tick){const jump=jumps[j]===me.sim.tick,dash=dashes[d]===me.sim.tick;if(jump){me.flaps.push(me.sim.tick);j++;}if(dash){me.actions.push(me.sim.tick);d++;}step(me.sim,jump,dash);}
+   const trail=me.trail??=[];
+   if(!trail.length)trail.push(sampleBird(me.sim));
+   while(me.sim.alive&&me.sim.tick<tick){const jump=jumps[j]===me.sim.tick,dash=dashes[d]===me.sim.tick;if(jump){me.flaps.push(me.sim.tick);j++;}if(dash){me.actions.push(me.sim.tick);d++;}step(me.sim,jump,dash);
+    if(me.sim.tick%4===0||!me.sim.alive)trail.push(sampleBird(me.sim));
+   }
+   me.trail=trail.slice(-120);
    if(me.flaps.length>12000||me.actions.length>1200)throw fault('Limite de comandos excedido.');
   }
  }
  sweep(r,now);
 }
-export function publicRoom(r,id,code,now){return {code,id:r.id,owner:r.owner,phase:r.phase,startAt:r.startAt,seed:r.seed,winner:r.winner,serverNow:now,you:id,players:r.players.map(p=>({id:p.id,name:p.name,ready:p.ready,ability:p.ability,antlers:p.antlers,outfit:p.outfit||{},disconnected:p.disconnected,sim:p.id===id?p.sim:p.sim?{bird:p.sim.bird,alive:p.sim.alive,tick:p.sim.tick,score:p.sim.score,dash:p.sim.dash,lifeUsed:p.sim.lifeUsed}:null}))};}
+function sampleBird(sim){const {x,y,angle}=sim.bird;return [sim.tick,x,y,angle,sim.dash];}
+export function publicRoom(r,id,code,now){return {code,id:r.id,owner:r.owner,phase:r.phase,startAt:r.startAt,seed:r.seed,winner:r.winner,serverNow:now,you:id,players:r.players.map(p=>({id:p.id,name:p.name,ready:p.ready,ability:p.ability,antlers:p.antlers,outfit:p.outfit||{},disconnected:p.disconnected,sim:p.id===id?p.sim:p.sim?{trail:p.trail||[sampleBird(p.sim)],bird:p.sim.bird,alive:p.sim.alive,tick:p.sim.tick,score:p.sim.score,dash:p.sim.dash,lifeUsed:p.sim.lifeUsed}:null}))};}
 export async function settle(sql,r){if(r.phase!=='finished')return;
  // Both the ledger insertion and wallet credit are one atomic SQL statement.
  if(r.winner)await sql`WITH reward AS (INSERT INTO natal_rewards(match_id,player_id) VALUES(${r.id},${r.winner}) ON CONFLICT DO NOTHING RETURNING player_id) UPDATE natal_profiles SET coins=coins+${WIN_COINS},wins=wins+1 WHERE player_id IN (SELECT player_id FROM reward)`;
