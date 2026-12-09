@@ -13,7 +13,7 @@ export function createMultiHandler({getDatabase=database,clock=()=>Date.now()}={
   const action=new URL(req.url,'https://local').searchParams.get('action');
   if(action==='profile'){res.status(200).json({you:id,profile:await profile(sql,id)});return;}
   if(action==='buy'){await limit(sql,'buy:'+id,20);res.status(200).json({profile:await buy(sql,id,b.item)});return;}
-  if(action==='equip'){res.status(200).json({profile:await equip(sql,id,b.ability??null,b.antlers)});return;}
+  if(action==='equip'){res.status(200).json({profile:await equip(sql,id,b.ability??null,b.antlers,b.outfit)});return;}
   const p=['create','join','ready'].includes(action)?await profile(sql,id):null;let room;
   if(action==='create'){await limit(sql,'rooms:'+ipKey(req),20);room=await createRoom(sql,id,normalizeName(b.name),p,clock());}
   else if(['join','sync','ready','start','leave'].includes(action)){

@@ -1,4 +1,4 @@
-# Flappy Natal — multiplayer (v4)
+# Flappy Natal — multiplayer e vila de Natal
 
 Atualização do projeto existente para Vercel + Neon. Não é necessário criar outro projeto, outro banco ou outro GAME_SECRET. Todo o desenho é feito por código em Canvas, sem imagens externas.
 
@@ -19,13 +19,13 @@ Para uma instalação em banco completamente vazio: execute primeiro `schema.sql
 - O apelido aparece no canto superior esquerdo da área do jogo.
 - A tela inicial tem **Jogar sozinho** e **Multiplayer** lado a lado.
 - O Top 5 aparece como tabela e tem botões verdes **Desafiar**, com animação de respiração. Ele desaparece durante o voo.
-- Não existe modo treino. Toda partida concluída, mesmo com zero pontos, é enviada. A tabela mostra a melhor pontuação de cada jogador, não todas as tentativas.
-- O lobby multiplayer tem uma cidade natalina em pixel art, neve, personagem, moedas, loja, personalização e salas.
+- Não existe modo treino. Toda partida concluída, mesmo com zero pontos, é enviada. A tabela mostra até cinco melhores resultados, considerando cada combinação de navegador e apelido. Apelidos diferentes no mesmo aparelho podem ocupar posições distintas.
+- Na vila, a camisa abre o guarda-roupa e a engrenagem abre os ajustes de volume, brilho, cores e texto. Loja e Corridas ficam na base da tela. O X no guarda-roupa retira o gorro e os acessórios. O trenó com duas renas custa 30 moedas.
 
 ## Testar uma corrida com duas pessoas
 
 1. Use dois dispositivos ou dois perfis de navegador diferentes. Duas abas no mesmo perfil representam o MESMO jogador. Uma janela anônima pode servir como segundo jogador de teste.
-2. Cada pessoa preenche seu apelido e abre **Multiplayer → Salas**.
+2. Cada pessoa preenche seu apelido e abre **Multiplayer → Corridas**.
 3. A primeira cria a sala e compartilha o código de seis caracteres. A segunda escolhe entrar e informa o código.
 4. Cada pessoa clica em **Pronto**. Aparecem um check em pixel art e o botão vermelho **Cancelar**. O dono só pode iniciar quando todos estiverem prontos; são necessários de 2 a 10 jogadores.
 5. Após a contagem regressiva, todos voam pela mesma rota. Os demais jogadores aparecem como fantasmas; as miniaturas no topo ficam cinza quando morrem.
@@ -44,7 +44,7 @@ As três habilidades custam 10 moedas cada, são desbloqueios permanentes e apen
 
 As frases especiais aparecem após 1,5 segundo sobre o cartão com o mouse ou com foco pelo teclado. Os efeitos também têm uma descrição direta visível, inclusive no celular. Chifres são um acessório visual permanente, sem vantagem física. Novas skins ficam para uma próxima atualização.
 
-O modo solo normal mantém a física original. Ao desafiar um recorde multiplayer, o jogador recebe temporariamente a mesma habilidade daquele replay, garantindo condições equivalentes. Os fantasmas antigos continuam compatíveis.
+Jogar sozinho e Tentar novamente sorteiam uma rota própria. Para repetir a rota de alguém, clique em Desafiar na tabela. Ao desafiar um recorde multiplayer, o jogador recebe temporariamente a mesma habilidade daquele replay, garantindo condições equivalentes. Os fantasmas antigos continuam compatíveis.
 
 ## Conexão, identidade e regras
 
@@ -58,6 +58,6 @@ O modo solo normal mantém a física original. Ao desafiar um recorde multiplaye
 
 ## Desenvolvimento e testes
 
-Node.js 22 ou superior. Execute `npm ci` e `npm test`. Para rodar localmente, copie `.env.example` para `.env.local`, preencha suas credenciais apenas nesse arquivo e execute `npm run dev`. Abra http://localhost:8080.
+Node.js 22 ou superior. Execute `npm ci` e `npm test`. Para rodar localmente, copie `.env.example` para `.env.local`, preencha suas credenciais apenas nesse arquivo e execute `npm run dev`. Antes de iniciar pela primeira vez, execute `node scripts/migrate-outfits.mjs` para adicionar os campos de vestuário. Na Vercel essa etapa ocorre automaticamente durante o build. Abra http://localhost:8080.
 
 Foram aprovados 15 testes automatizados: replays antigos e novos, autenticação, ranking, pontuação zero, API solo, menus, compras atômicas, entrada concorrente nas salas, limite de 10, prontidão, vencedor, moedas, habilidades e migração repetível. Os testes de banco usam PostgreSQL embarcado via PGlite; os testes de interface usam DOM simulado. Ainda é necessário conferir a aparência e a sincronização em navegadores reais, em pelo menos dois dispositivos, depois da publicação. Esta entrega não altera automaticamente o site publicado.

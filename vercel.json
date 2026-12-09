@@ -55,5 +55,6 @@
         }
       ]
     }
-  ]
+  ],
+  "buildCommand": "node scripts/migrate-outfits.mjs"
 }

@@ -3,15 +3,17 @@ import { create, step, HZ, MAX_TICKS, VERSION } from '../public/multi-engine.js'
 import { CATALOG, WIN_COINS } from '../public/catalog.js';
 export const fault=(text,status=400)=>Object.assign(Error(text),{status});
 const seed=()=>randomBytes(4).readUInt32BE(0)||1;
-export async function profile(sql,id){await sql`INSERT INTO natal_profiles(player_id) VALUES(${id}) ON CONFLICT DO NOTHING`;return (await sql`SELECT coins,owned,ability,antlers,wins FROM natal_profiles WHERE player_id=${id}`)[0];}
+export async function profile(sql,id){await sql`INSERT INTO natal_profiles(player_id) VALUES(${id}) ON CONFLICT DO NOTHING`;return (await sql`SELECT coins,owned,ability,antlers,wins,outfit FROM natal_profiles WHERE player_id=${id}`)[0];}
 export async function buy(sql,id,itemId){const item=CATALOG.find(i=>i.id===itemId);if(!item)throw fault('Item não disponível.');await profile(sql,id);
  const rows=await sql`UPDATE natal_profiles SET coins=coins-${item.price},owned=owned||${JSON.stringify([itemId])}::jsonb WHERE player_id=${id} AND coins>=${item.price} AND NOT owned @> ${JSON.stringify([itemId])}::jsonb RETURNING coins`;
  if(!rows.length)throw fault('Você já possui este item ou ainda não tem moedas suficientes.');return profile(sql,id);}
-export async function equip(sql,id,ability,antlers){if(![null,'life','wings','dash'].includes(ability)||typeof antlers!=='boolean')throw fault('Personalização inválida.');await profile(sql,id);
- const rows=await sql`UPDATE natal_profiles SET ability=${ability},antlers=${antlers} WHERE player_id=${id} AND (${ability}::text IS NULL OR owned @> ${JSON.stringify([ability])}::jsonb) AND (NOT ${antlers} OR owned @> '["antlers"]'::jsonb) RETURNING player_id`;
+export async function equip(sql,id,ability,antlers,outfit){
+ if(outfit!==undefined && (typeof outfit?.hat!=='boolean'||typeof outfit?.sled!=='boolean'))throw fault('Roupa inválida.');
+ const selection=outfit===undefined?null:JSON.stringify({hat:outfit.hat,sled:outfit.sled});if(![null,'life','wings','dash'].includes(ability)||typeof antlers!=='boolean')throw fault('Personalização inválida.');await profile(sql,id);
+ const rows=await sql`UPDATE natal_profiles SET ability=${ability},antlers=${antlers},outfit=COALESCE(${selection}::jsonb,outfit) WHERE player_id=${id} AND (${ability}::text IS NULL OR owned @> ${JSON.stringify([ability])}::jsonb) AND (NOT ${antlers} OR owned @> '["antlers"]'::jsonb) AND (NOT ${!!outfit?.sled} OR owned @> '["sled"]'::jsonb) RETURNING player_id`;
  if(!rows.length)throw fault('Compre o item antes de equipar.');return profile(sql,id);}
 export function newRoom(id,name,p,now){return {id:randomUUID(),owner:id,phase:'waiting',seed:seed(),startAt:null,winner:null,createdAt:now,players:[member(id,name,p,now)]};}
-function member(id,name,p,now){return {id,name,ready:false,seen:now,ability:p.ability,antlers:p.antlers,sim:null,flaps:[],actions:[],runId:randomUUID(),disconnected:false};}
+function member(id,name,p,now){return {id,name,ready:false,seen:now,ability:p.ability,antlers:p.antlers,outfit:p.outfit||{},sim:null,flaps:[],actions:[],runId:randomUUID(),disconnected:false};}
 export function sweep(r,now){
  if(r.phase==='waiting') {r.players=r.players.filter(p=>now-p.seen<30000);if(!r.players.some(p=>p.id===r.owner))r.owner=r.players[0]?.id||null;return;}
  if(r.phase!=='racing')return;
@@ -36,7 +38,7 @@ export function apply(r,id,action,body,p,now){
   else if(r.phase==='racing'&&me.sim.alive){me.sim.alive=false;me.sim.reason='disconnect';me.disconnected=true;sweep(r,now);}return;
  }
  me.seen=now;
- if(action==='ready') {if(r.phase!=='waiting')throw fault('A corrida já começou.');me.ready=!!body.ready;me.ability=p.ability;me.antlers=p.antlers;return;}
+ if(action==='ready') {if(r.phase!=='waiting')throw fault('A corrida já começou.');me.ready=!!body.ready;me.ability=p.ability;me.antlers=p.antlers;me.outfit=p.outfit||{};return;}
  if(action==='start') {
   if(r.owner!==id)throw fault('Somente o dono pode iniciar.',403);
   if(r.phase!=='waiting'||r.players.length<2||!r.players.every(p=>p.ready))throw fault('São necessários pelo menos 2 jogadores e todos devem estar prontos.');
@@ -56,14 +58,14 @@ export function apply(r,id,action,body,p,now){
  }
  sweep(r,now);
 }
-export function publicRoom(r,id,code,now){return {code,id:r.id,owner:r.owner,phase:r.phase,startAt:r.startAt,seed:r.seed,winner:r.winner,serverNow:now,you:id,players:r.players.map(p=>({id:p.id,name:p.name,ready:p.ready,ability:p.ability,antlers:p.antlers,disconnected:p.disconnected,sim:p.id===id?p.sim:p.sim?{bird:p.sim.bird,alive:p.sim.alive,tick:p.sim.tick,score:p.sim.score,dash:p.sim.dash,lifeUsed:p.sim.lifeUsed}:null}))};}
+export function publicRoom(r,id,code,now){return {code,id:r.id,owner:r.owner,phase:r.phase,startAt:r.startAt,seed:r.seed,winner:r.winner,serverNow:now,you:id,players:r.players.map(p=>({id:p.id,name:p.name,ready:p.ready,ability:p.ability,antlers:p.antlers,outfit:p.outfit||{},disconnected:p.disconnected,sim:p.id===id?p.sim:p.sim?{bird:p.sim.bird,alive:p.sim.alive,tick:p.sim.tick,score:p.sim.score,dash:p.sim.dash,lifeUsed:p.sim.lifeUsed}:null}))};}
 export async function settle(sql,r){if(r.phase!=='finished')return;
  // Both the ledger insertion and wallet credit are one atomic SQL statement.
  if(r.winner)await sql`WITH reward AS (INSERT INTO natal_rewards(match_id,player_id) VALUES(${r.id},${r.winner}) ON CONFLICT DO NOTHING RETURNING player_id) UPDATE natal_profiles SET coins=coins+${WIN_COINS},wins=wins+1 WHERE player_id IN (SELECT player_id FROM reward)`;
  for(const p of r.players){
   // A disconnected run is an interrupted attempt, not a replayable record.
   if(p.disconnected)continue;
-  await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,ability,actions,antlers) VALUES(${p.runId},${p.id},${p.name},${p.sim.score},${r.seed},${p.sim.tick},${JSON.stringify(p.flaps)}::jsonb,${VERSION},${p.ability},${JSON.stringify(p.actions)}::jsonb,${p.antlers}) ON CONFLICT(id) DO NOTHING`;
+  await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,ability,actions,antlers,outfit) VALUES(${p.runId},${p.id},${p.name},${p.sim.score},${r.seed},${p.sim.tick},${JSON.stringify(p.flaps)}::jsonb,${VERSION},${p.ability},${JSON.stringify(p.actions)}::jsonb,${p.antlers},${JSON.stringify(p.outfit||{})}::jsonb) ON CONFLICT(id) DO NOTHING`;
  }
 }
 export async function roomAction(sql,code,id,action,body,p,now=Date.now()){

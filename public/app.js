@@ -5,8 +5,8 @@ import {CATALOG} from './catalog.js';
 const $=id=>document.getElementById(id),canvas=$('game'),art=renderer(canvas),lobbyArt=renderer($('lobby-canvas'));
 const HZ=120,DT=1/HZ;let mode='home',game=null,engine=solo,ghost=null,ghostRecord=null,ghostIndex=0,ghostActionIndex=0;
 let world=null,remoteVisual=new Map(),roomDeathSent=false;
-let ownAntlers=false;
-let selectedGhost=null,token=null,flaps=[],actions=[],jump=true,dash=false,countdown=0,time=0,last=0,acc=0,muted=false,audio=null,best=0;
+let ownAntlers=false,ownOutfit={};
+let token=null,flaps=[],actions=[],jump=true,dash=false,countdown=0,time=0,last=0,acc=0,muted=false,audio=null,best=0;
 let wallet={coins:0,owned:[],ability:null,antlers:false,wins:0},room=null,roomBusy=false,pollTimer=null,clockOffset=0,ack=0,roomRenderKey='',profileId=null;
 let queue=[],sending=false,profileLoaded=false;
 try{best=Number(localStorage.getItem('flappy-natal-best-v1'))||0;$('nickname').value=localStorage.getItem('natal-name')||'';queue=JSON.parse(localStorage.getItem('natal-pending')||'[]');if(!Array.isArray(queue))queue=[];}catch{}
@@ -17,7 +17,7 @@ function modalSay(text){$('modal-message').textContent=text;}
 function remember(){try{localStorage.setItem('natal-name',$('nickname').value.trim());localStorage.setItem('natal-pending',JSON.stringify(queue));}catch{}}
 function name(){const n=$('nickname').value.trim().replace(/\s+/g,' ');if(!/^[\p{L}\p{N} _.-]{2,20}$/u.test(n)){$('nickname').focus();throw Error('Escolha um apelido de 2 a 20 caracteres.');}remember();return n;}
 async function api(path,action,body){const control=new AbortController(),timer=setTimeout(()=>control.abort(),12000);try{const res=await fetch('/api/'+path+'?action='+action,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:control.signal,...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});let data;try{data=await res.json();}catch{throw Error('O servidor não respondeu. Tente novamente.');}if(!res.ok)throw Error(data.error||'Falha de conexão.');return data;}catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw Error('Sem conexão. Tentando preservar seu voo…');throw e;}finally{clearTimeout(timer);}}
-function tone(f,end,t=.1){if(muted||!audio)return;const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(end,now+t);g.gain.setValueAtTime(.035,now);g.gain.exponentialRampToValueAtTime(.001,now+t);o.connect(g);g.connect(audio.destination);o.start();o.stop(now+t);}
+function tone(f,end,t=.1){if(muted||!audio||!preferences.volume)return;const o=audio.createOscillator(),g=audio.createGain(),now=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(end,now+t);g.gain.setValueAtTime(.035*preferences.volume/100,now);g.gain.exponentialRampToValueAtTime(.001,now+t);o.connect(g);g.connect(audio.destination);o.start();o.stop(now+t);}
 function unlock(){try{const A=window.AudioContext||window.webkitAudioContext;if(!audio&&A)audio=new A();audio?.resume().catch(()=>{});}catch{}}
 function panel(title,text,button='Jogar sozinho'){ $('title').innerHTML=title;$('description').textContent=text;$('play').textContent=button;$('overlay').classList.remove('hidden');$('play').disabled=false;}
 function flight(on){document.body.classList.toggle('in-flight',on);$('nickname').disabled=on;$('multiplayer').classList.toggle('hidden',on);$('pause').classList.toggle('hidden',!on||mode==='race');}
@@ -25,8 +25,8 @@ function rank(entries){$('ranking').replaceChildren();if(!entries.length){const 
 async function refresh(){try{rank((await api('game','top')).entries);}catch(e){say(e.message,true);}}
 function showGame(){ $('game-view').classList.remove('hidden');$('lobby-view').classList.add('hidden');document.body.classList.remove('lobby');}
 function home(){if(room)return;mode='home';game=null;ghost=null;showGame();flight(false);$('tag').textContent='UM NATAL. MIL NOVOS VOOS.';panel('FLAPPY<br><em>NATAL</em>','Abra as asas. O próximo recorde pode ser seu.');$('back-home').classList.add('hidden');$('watch').classList.add('hidden');$('race-strip').classList.add('hidden');$('race-note').textContent='';$('dash').classList.add('hidden');$('score').textContent=0;void refresh();}
-async function beginSolo(id=null){if(!['home','soloOver'].includes(mode))return;try{const n=name();if(queue.length>=20)throw Error('Reenvie as tentativas pendentes antes de iniciar outra.');unlock();mode='preparing';flight(true);$('play').disabled=true;$('watch').classList.add('hidden');$('back-home').classList.add('hidden');say('Preparando a partida…');
-const data=await api('game','start',{name:n,ghostId:id});selectedGhost=id;ownAntlers=!!data.antlers;token=data.token;engine=data.version===multi.VERSION?multi:solo;game=engine.create(data.seed,data.ability);ghostRecord=data.ghost;ghost=ghostRecord?engine.create(data.seed,data.ability):null;ghostIndex=0;ghostActionIndex=0;flaps=[];actions=[];jump=true;dash=false;countdown=3;mode='soloCountdown';panel('3',ghostRecord?'Na mesma rota de '+ghostRecord.name:'Prepare-se para voar!','Preparar');$('play').disabled=true;$('score').textContent=0;$('tag').textContent='TODA TENTATIVA CONTA';$('race-note').textContent=ghostRecord?'Fantasma: '+ghostRecord.name:'';say('');
+async function beginSolo(id=null){if(!['home','soloOver'].includes(mode))return;try{const n=name();if(queue.length>=20)throw Error('Reenvie as tentativas pendentes antes de iniciar outra.');unlock();ghost=null;ghostRecord=null;game=null;$('race-note').textContent='';mode='preparing';flight(true);$('play').disabled=true;$('watch').classList.add('hidden');$('back-home').classList.add('hidden');say('Preparando a partida…');
+const data=await api('game','start',{name:n,ghostId:id});ownOutfit=data.outfit||{};ownAntlers=!!data.antlers;token=data.token;engine=data.version===multi.VERSION?multi:solo;game=engine.create(data.seed,data.ability);ghostRecord=data.ghost;ghost=ghostRecord?engine.create(data.seed,data.ability):null;ghostIndex=0;ghostActionIndex=0;flaps=[];actions=[];jump=true;dash=false;countdown=3;mode='soloCountdown';panel('3',ghostRecord?'Na mesma rota de '+ghostRecord.name:'Prepare-se para voar!','Preparar');$('play').disabled=true;$('score').textContent=0;$('tag').textContent='TODA TENTATIVA CONTA';$('race-note').textContent=ghostRecord?'Fantasma: '+ghostRecord.name:'';say('');
 }catch(e){mode='home';flight(false);panel('VAMOS<br><em>VOAR?</em>',e.message);say(e.message,true);}}
 async function flush(){if(sending||!queue.length)return;sending=true;$('retry').classList.add('hidden');try{while(queue.length){const item=queue[0],out=await api('game','submit',item);queue.shift();remember();rank(out.entries);say('Tentativa registrada: '+out.score+' pontos.');}}catch(e){say(e.message+' Sua tentativa ficou salva neste navegador para reenviar.',true);$('retry').classList.remove('hidden');}finally{sending=false;}}
 function finishSolo(){mode='soloOver';flight(false);tone(170,40,.25);best=Math.max(best,game.score);$('best').textContent=best;try{localStorage.setItem('flappy-natal-best-v1',String(best));}catch{}panel('FIM DE<br><em>VOO!</em>',game.score+' pontos. O próximo voo já chama.','Tentar novamente');$('tag').textContent='TENTATIVA CONCLUÍDA';$('back-home').classList.remove('hidden');$('watch').classList.toggle('hidden',!ghost?.alive);$('dash').classList.add('hidden');queue.push({token,flaps:flaps.slice(),actions:actions.slice(),ticks:game.tick});remember();void flush();}
@@ -35,12 +35,70 @@ function pause(){if(mode==='solo'){mode='soloPaused';panel('VOO<br><em>PAUSADO</
 function flap(){if(mode==='solo'||mode==='race'){jump=true;unlock();}else if(mode==='soloPaused')pause();}
 function updateWallet(p){if(p)wallet=p;document.querySelectorAll('.coins').forEach(el=>el.textContent=wallet.coins);}
 async function enterLobby(){try{name();if(!profileLoaded){const p=await api('multi','profile',{});updateWallet(p.profile);profileId=p.you;profileLoaded=true;}mode='lobby';flight(false);$('game-view').classList.add('hidden');$('lobby-view').classList.remove('hidden');document.body.classList.add('lobby');say('10 moedas por vitória. Escolha seu próximo voo.');}catch(e){say(e.message,true);}}
-function openModal(title){$('modal-title').textContent=title;$('modal-body').replaceChildren();modalSay('');if(!$('modal').open)$('modal').showModal();}
+function openModal(title){$('modal-body').className='';$('modal').dataset.screen=title;$('modal-title').textContent=title;$('modal-body').replaceChildren();modalSay('');if(!$('modal').open)$('modal').showModal();}
 function button(text,fn,cls=''){const b=document.createElement('button');b.textContent=text;b.className=cls;b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){modalSay(e.message);}finally{b.disabled=false;}};return b;}
-function shop(){openModal('LOJA DA VILA');const body=$('modal-body'),p=document.createElement('p');p.textContent=wallet.coins+' moedas • desbloqueios permanentes';body.append(p);const cards=document.createElement('div');cards.className='cards';for(const item of CATALOG){const card=document.createElement('article');card.className='card';const c=document.createElement('canvas');icon(c,item.id);const title=document.createElement('h3');title.textContent=item.name;const detail=document.createElement('p');detail.textContent=item.detail;const tip=document.createElement('div');tip.className='tooltip';tip.id='tip-'+item.id;tip.textContent=item.description;card.setAttribute('aria-describedby',tip.id);card.tabIndex=0;const owned=wallet.owned.includes(item.id);const b=button(owned?'Adquirido':item.price+' moedas',async()=>{updateWallet((await api('multi','buy',{item:item.id})).profile);shop();});b.disabled=owned||wallet.coins<item.price;card.append(tip,c,title,detail,b);cards.append(card);}body.append(cards);const future=document.createElement('p');future.textContent='Novas skins e acessórios chegam depois. Sem compras com dinheiro real.';body.append(future);}
-function customize(){openModal('PERSONALIZAÇÃO');const body=$('modal-body');const p=document.createElement('p');p.textContent='Uma habilidade por corrida. O chifre pode ser usado junto.';body.append(p);body.append(button('Sem habilidade',async()=>{updateWallet((await api('multi','equip',{ability:null,antlers:wallet.antlers})).profile);customize();},!wallet.ability?'green':''));for(const item of CATALOG){if(!wallet.owned.includes(item.id))continue;const equipped=item.id==='antlers'?wallet.antlers:wallet.ability===item.id;body.append(button((equipped?'✓ ':'')+item.name,async()=>{const out=await api('multi','equip',{ability:item.id==='antlers'?wallet.ability:item.id,antlers:item.id==='antlers'?!wallet.antlers:wallet.antlers});updateWallet(out.profile);customize();},equipped?'green':''));}if(!wallet.owned.length){const hint=document.createElement('p');hint.textContent='Ganhe moedas nas corridas e visite a loja para desbloquear itens.';body.append(hint);}}
-function roomsMenu(){if(room){drawRoom(true);return;}openModal('SALAS');$('modal-body').append(button('Criar sala',async()=>{const out=await api('multi','create',{name:name()});acceptRoom(out);drawRoom(true);schedulePoll();},'green'),button('Entrar',()=>{openModal('ENTRAR NA SALA');const input=document.createElement('input');input.className='code-input';input.placeholder='CÓDIGO';input.maxLength=6;input.setAttribute('aria-label','Código da sala');$('modal-body').append(input,button('Entrar na sala',async()=>{const out=await api('multi','join',{code:input.value.trim().toUpperCase(),name:name()});acceptRoom(out);drawRoom(true);schedulePoll();},'green'));input.focus();}));}
-function mini(p){const div=document.createElement('span'),c=document.createElement('canvas');div.className='mini'+(p.sim&&!p.sim.alive?' dead':'');div.title=p.name;c.width=240;c.height=360;const a=renderer(c);a.bird({x:136,y:170,angle:0},false,p.antlers); // Crop an independent miniature; no external sprites.
+function shop(){openModal('LOJA DA VILA');const body=$('modal-body'),p=document.createElement('p');p.textContent=wallet.coins+' moedas • desbloqueios permanentes';body.append(p);const cards=document.createElement('div');cards.className='cards';for(const item of CATALOG){const card=document.createElement('article');card.className='card';const c=document.createElement('canvas');icon(c,item.id);const title=document.createElement('h3');title.textContent=item.name;const detail=document.createElement('p');detail.textContent=item.detail;const tip=document.createElement('div');tip.className='tooltip';tip.id='tip-'+item.id;tip.textContent=item.description;card.setAttribute('aria-describedby',tip.id);card.tabIndex=0;const owned=wallet.owned.includes(item.id);const b=button(owned?'Adquirido':item.price+' moedas',async()=>{updateWallet((await api('multi','buy',{item:item.id})).profile);shop();});b.disabled=owned||wallet.coins<item.price;card.append(tip,c,title,detail,b);cards.append(card);}body.append(cards);const future=document.createElement('p');future.textContent='Cada vitória vale 10 moedas.';body.append(future);}
+function customize() {
+  openModal('PERSONALIZAÇÃO');
+  const body=$('modal-body'), outfit={hat:true,sled:false,...wallet.outfit};
+  const gear={ability:wallet.ability,antlers:wallet.antlers,outfit};
+  async function change(patch) {
+    updateWallet((await api('multi','equip',{...gear,...patch})).profile);
+    customize();
+  }
+  function option(label, picture, active, patch, iconOnly=false) {
+    const control=button(iconOnly?'':label,()=>change(patch),active?'green':'');
+    control.setAttribute('aria-label',label);
+    control.title=label;
+    if(!iconOnly)control.setAttribute('aria-pressed',String(active));
+    if(picture){const c=document.createElement('canvas');icon(c,picture);control.prepend(c);}
+    body.append(control);
+  }
+  body.classList.add('wardrobe');
+  option('Retirar todas as roupas','remove',false,{antlers:false,outfit:{hat:false,sled:false}},true);
+  option('Gorro de Natal','hat',outfit.hat,{outfit:{...outfit,hat:!outfit.hat}});
+  option('Sem habilidade',null,!gear.ability,{ability:null});
+  for(const item of CATALOG.filter(item=>wallet.owned.includes(item.id))){
+    if(item.id==='sled')option(item.name,item.id,outfit.sled,{outfit:{...outfit,sled:!outfit.sled}});
+    else if(item.id==='antlers')option(item.name,item.id,gear.antlers,{antlers:!gear.antlers});
+    else option(item.name,item.id,gear.ability===item.id,{ability:gear.ability===item.id?null:item.id});
+  }
+}
+const preferences={volume:80,brightness:100,colors:'original',text:'normal'};
+try{Object.assign(preferences,JSON.parse(localStorage.getItem('natal-accessibility')||'{}'));}catch{}
+function applyPreferences(){
+  document.body.dataset.colors=preferences.colors;
+  document.body.dataset.text=preferences.text;
+  document.body.style.setProperty('--brightness',String(preferences.brightness/100));
+}
+function settings(){
+  openModal('CONFIGURAÇÕES');
+  const body=$('modal-body');
+  function field(key,label,choices,min,max,step){
+    const row=document.createElement('label'), text=document.createElement('span');
+    const control=document.createElement(choices?'select':'input');
+    if(choices){
+      for(const [value,caption] of choices){const option=document.createElement('option');option.value=value;option.textContent=caption;control.append(option);}
+    }else{control.type='range';control.min=min;control.max=max;control.step=step;}
+    control.value=String(preferences[key]);
+    control.setAttribute('aria-label',label);
+    function caption(){text.textContent=choices?label:label+' · '+control.value+'%';}
+    control.oninput=()=>{
+      preferences[key]=choices?control.value:Number(control.value);
+      caption();applyPreferences();
+      try{localStorage.setItem('natal-accessibility',JSON.stringify(preferences));}catch{}
+    };
+    control.onchange=control.oninput;caption();row.className='setting';row.append(text,control);body.append(row);
+  }
+  field('volume','Volume',null,0,100,5);
+  field('brightness','Brilho',null,65,125,5);
+  field('colors','Cores',[['original','Cores da vila'],['contrast','Alto contraste'],['mono','Tons de cinza']]);
+  field('text','Tamanho do texto',[['normal','Padrão'],['large','Grande']]);
+}
+applyPreferences();
+$('settings-open').onclick=settings;
+function roomsMenu(){if(room){drawRoom(true);return;}openModal('CORRIDAS');$('modal-body').append(button('Criar sala',async()=>{const out=await api('multi','create',{name:name()});acceptRoom(out);drawRoom(true);schedulePoll();},'green'),button('Entrar',()=>{openModal('ENTRAR NA SALA');const input=document.createElement('input');input.className='code-input';input.placeholder='CÓDIGO';input.maxLength=6;input.setAttribute('aria-label','Código da sala');$('modal-body').append(input,button('Entrar na sala',async()=>{const out=await api('multi','join',{code:input.value.trim().toUpperCase(),name:name()});acceptRoom(out);drawRoom(true);schedulePoll();},'green'));input.focus();}));}
+function mini(p){const div=document.createElement('span'),c=document.createElement('canvas');div.className='mini'+(p.sim&&!p.sim.alive?' dead':'');div.title=p.name;c.width=240;c.height=360;const a=renderer(c);a.bird({x:136,y:170,angle:0},false,p.antlers,p.outfit); // Crop an independent miniature; no external sprites.
 const small=document.createElement('canvas');small.width=48;small.height=48;const ctx=small.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(c,48,52,42,55,0,0,48,48);div.append(small);return div;}
 function drawRoom(force=false){if(!room||room.phase!=='waiting')return;const key=JSON.stringify([room.owner,room.players.map(p=>[p.id,p.ready,p.antlers,p.name])]);if(key===roomRenderKey&&!force)return;roomRenderKey=key;openModal('SALA DE NATAL');const body=$('modal-body'),code=document.createElement('div');code.className='room-code';code.textContent=room.code;body.append(code);const count=document.createElement('p');count.textContent=room.players.length+'/10 jogadores • compartilhe o código';body.append(count);const list=document.createElement('ul');list.className='room-list';for(const p of room.players){const li=document.createElement('li'),n=document.createElement('span');n.className='member-name';n.textContent=p.name+(p.id===room.owner?' • dono':'');li.append(mini(p),n);if(p.ready){const check=document.createElement('canvas');icon(check,'check');check.setAttribute('aria-label','Pronto');li.append(check);}list.append(li);}body.append(list);const me=room.players.find(p=>p.id===room.you),bar=document.createElement('div');bar.className='room-actions';bar.append(button(me?.ready?'Cancelar':'Pronto',async()=>{const out=await api('multi','ready',{code:room.code,ready:!me.ready});acceptRoom(out);drawRoom(true);},me?.ready?'red':'green'));if(room.owner===room.you){const start=button('Iniciar corrida',async()=>{acceptRoom(await api('multi','start',{code:room.code}));},'green');start.disabled=room.players.length<2||!room.players.every(p=>p.ready);bar.append(start);}bar.append(button('Sair da sala',leaveRoom));body.append(bar);}
 function acceptRoom(out){updateWallet(out.profile);const r=out.room;clockOffset=r.serverNow-Date.now();room=r;profileId=r.you;for(const p of r.players){if(!p.sim)continue;const old=remoteVisual.get(p.id);remoteVisual.set(p.id,{from:old?visualBird(p.id):p.sim.bird,to:p.sim.bird,at:performance.now()});}
@@ -60,11 +118,11 @@ if(mode==='watching'){advanceGhost();if(!ghost.alive){mode='soloOver';flight(fal
 dashButton();}
 function raceStep(){if(mode!=='race'||!room||!game)return;const target=Math.max(0,Math.floor((Date.now()+clockOffset-room.startAt)*HZ/1000));if(target===0){panel(String(Math.max(1,Math.ceil((room.startAt-Date.now()-clockOffset)/1000))),'Todos na mesma rota. Boa corrida!','Preparar');$('play').disabled=true;return;}$('overlay').classList.add('hidden');let count=0;while(game.alive&&game.tick<target&&count++<960){if(jump){flaps.push(game.tick);tone(500,800);}if(dash)actions.push(game.tick);multi.step(game,jump,dash);jump=false;dash=false;}while(world&&world.tick<target&&world.alive){world.bird.y=310;world.bird.vy=0;world.shield=999;multi.step(world,false);}if(game.tick>ack&&(!game.alive)&&!roomBusy&&!roomDeathSent){roomDeathSent=true;clearTimeout(pollTimer);void poll();}$('score').textContent=game.score;dashButton();}
 function visualBird(id){const v=remoteVisual.get(id);if(!v)return null;const t=Math.min(1,(performance.now()-v.at)/450);return {...v.to,x:v.from.x+(v.to.x-v.from.x)*t,y:v.from.y+(v.to.y-v.from.y)*t,angle:v.from.angle+(v.to.angle-v.from.angle)*t};}
-function render(){if(mode==='lobby'){lobbyArt.lobby(time,wallet.antlers);return;}const view=mode==='watching'?ghost:mode==='race'&&!game?.alive?world:game;art.scene(time,(view?.tick||0)/HZ);for(const p of view?.pipes||[]){art.pipe(p.x,-12,p.top+12,true);art.pipe(p.x,p.bottom,solo.FLOOR-p.bottom,false);}art.ground();
-if(mode==='race'&&room){for(const p of room.players){if(p.id===room.you||!p.sim?.alive)continue;const pos=visualBird(p.id)||p.sim.bird;art.bird(pos,true,p.antlers);art.label(p.name,pos.x,pos.y-48);}}
-if(ghost?.alive&&mode!=='race')art.bird(ghost.bird,true,ghostRecord?.antlers);if(mode!=='watching'&&(mode!=='race'||game?.alive)){if(game?.dash)art.dash(game.bird);art.bird(game?.bird||idle,false,mode==='race'?room?.players.find(p=>p.id===room.you)?.antlers:ownAntlers);}art.flakes();}
+function render(){if(mode==='lobby'){lobbyArt.lobby(time,wallet.antlers,wallet.outfit);return;}const view=mode==='watching'?ghost:mode==='race'&&!game?.alive?world:game;art.scene(time,(view?.tick||0)/HZ);for(const p of view?.pipes||[]){art.pipe(p.x,-12,p.top+12,true);art.pipe(p.x,p.bottom,solo.FLOOR-p.bottom,false);}art.ground();
+if(mode==='race'&&room){for(const p of room.players){if(p.id===room.you||!p.sim?.alive)continue;const pos=visualBird(p.id)||p.sim.bird;art.bird(pos,true,p.antlers,p.outfit);art.label(p.name,pos.x,pos.y-48);}}
+if(ghost?.alive&&mode!=='race')art.bird(ghost.bird,true,ghostRecord?.antlers,ghostRecord?.outfit);if(mode!=='watching'&&(mode!=='race'||game?.alive)){if(game?.dash)art.dash(game.bird);const costume=room && (mode==='race'||mode==='result')?room.players.find(p=>p.id===room.you):game?{antlers:ownAntlers,outfit:ownOutfit}:wallet;art.bird(game?.bird||idle,false,costume?.antlers,costume?.outfit);}art.flakes();}
 function frame(now){if(!last)last=now;acc+=Math.min((now-last)/1000,.1);last=now;while(acc>=DT){update(DT);acc-=DT;}raceStep();render();requestAnimationFrame(frame);}
-$('play').onclick=()=>{if(mode==='soloPaused')pause();else if(mode==='result'){room=null;void enterLobby();}else void beginSolo(selectedGhost);};$('multiplayer').onclick=()=>{if(['home','soloOver'].includes(mode))void enterLobby();};$('back-home').onclick=home;$('lobby-back').onclick=async()=>{try{if(room)await leaveRoom();home();}catch(e){say(e.message,true);}};
+$('play').onclick=()=>{if(mode==='soloPaused')pause();else if(mode==='result'){room=null;void enterLobby();}else void beginSolo();};$('multiplayer').onclick=()=>{if(['home','soloOver'].includes(mode))void enterLobby();};$('back-home').onclick=home;$('lobby-back').onclick=async()=>{try{if(room)await leaveRoom();home();}catch(e){say(e.message,true);}};
 $('shop-open').onclick=()=>{if(room){say('Saia da sala antes de visitar a loja.');return;}shop();};$('custom-open').onclick=()=>{if(room){say('Saia da sala antes de mudar sua personalização.');return;}customize();};$('rooms-open').onclick=roomsMenu;$('modal-close').onclick=()=>$('modal').close();$('modal').addEventListener('close',()=>modalSay(''));
 $('pause').onclick=pause;$('retry').onclick=flush;$('refresh-rank').onclick=refresh;$('watch').onclick=()=>{if(ghost?.alive){mode='watching';flight(true);$('overlay').classList.add('hidden');}};
 $('sound').onclick=()=>{unlock();muted=!muted;$('sound').textContent=muted?'×':'♪';};$('dash').onclick=()=>{dash=true;canvas.focus({preventScroll:true});};canvas.addEventListener('pointerdown',e=>{e.preventDefault();flap();});

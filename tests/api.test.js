@@ -1,3 +1,4 @@
+import { migrateOutfits } from '../scripts/migrate-outfits.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ function record(seed){const s=create(seed),flaps=[];while(s.alive){const p=s.pip
 test('PostgreSQL: ranking, rate limit, complete API flow and replay integrity',async()=>{
  const db=new PGlite();await db.exec(await readFile(new URL('../schema.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../migration-multiplayer.sql',import.meta.url),'utf8'));
- const sql=async(strings,...values)=>(await db.query(strings.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),values)).rows;
+ const sql=async(strings,...values)=>(await db.query(strings.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),values)).rows;await migrateOutfits(sql);
  const handler=createHandler({getDatabase:()=>sql});
  let cookie='';
  async function call(action,body){let code=200,output,headers={};const req={method:body?'POST':'GET',url:'/api/game?action='+action,headers:{host:'localhost',origin:'http://localhost',cookie,'content-type':'application/json'},body,socket:{remoteAddress:'127.0.0.1'}};const res={setHeader:(k,v)=>headers[k]=v,status:n=>{code=n;return res;},json:v=>output=v};await handler(req,res);if(headers['Set-Cookie'])cookie=headers['Set-Cookie'].split(';')[0];return {code,data:output};}
@@ -28,7 +29,15 @@ test('PostgreSQL: ranking, rate limit, complete API flow and replay integrity',a
  assert.equal((await call('submit',{...payload,token:token+'x'})).code,400);
  assert.equal((await call('submit',{...payload,ticks:fixture.s.tick+1})).code,400);
  const otherCookie=cookie;cookie='';assert.equal((await call('submit',payload)).code,400);cookie=otherCookie;
- for(let i=0;i<7;i++){let id=randomUUID(),player=randomUUID();await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,created_at) VALUES(${id},${player},${'Player '+i},${100+i},1,200,'[0]'::jsonb,${VERSION},${new Date(1700000000000+i*1000).toISOString()})`;if(i===6)await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,created_at) VALUES(${randomUUID()},${player},'Same player',105,1,200,'[0]'::jsonb,${VERSION},now())`;}
+ // Several people may share one browser. Each nickname keeps its own replay.
+ for(const [name,score] of [['Lua',5],['Estrela',5],['Noel',1],['Neve',0],['lua',3]]){
+   await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version)
+     VALUES(${randomUUID()},${session.playerId},${name},${score},1,200,'[0]'::jsonb,${VERSION})`;
+ }
+ const shared=await top(sql);
+ assert.equal(shared.length,5);
+ for(const [name,points] of [['Lua',5],['Estrela',5],['Noel',1],['Neve',0]])assert(shared.some(row=>row.name===name&&row.score===points));
+ for(let i=0;i<7;i++){let id=randomUUID(),player=randomUUID();await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,created_at) VALUES(${id},${player},${'Player '+i},${100+i},1,200,'[0]'::jsonb,${VERSION},${new Date(1700000000000+i*1000).toISOString()})`;if(i===6)await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,created_at) VALUES(${randomUUID()},${player},'Player 6',105,1,200,'[0]'::jsonb,${VERSION},now())`;}
  const ranking=await top(sql);assert.equal(ranking.length,5);assert.deepEqual(ranking.map(r=>r.score),[106,105,104,103,102]);assert.equal(ranking[0].name,'Player 6');
  await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,created_at) VALUES(${randomUUID()},${randomUUID()},'Later tie',106,1,200,'[0]'::jsonb,${VERSION},now())`;
  assert.equal((await top(sql))[0].name,'Player 6');
