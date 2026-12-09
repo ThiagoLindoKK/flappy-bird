@@ -11,6 +11,7 @@ process.env.GAME_SECRET='test-secret-only-12345678901234567890';
 function record(seed){const s=create(seed),flaps=[];while(s.alive){const p=s.pipes.find(p=>p.x+78>=s.bird.x-16),target=p?(p.top+p.bottom)/2:310;const jump=s.tick===0||(s.bird.y>target+10&&s.bird.vy>-160);if(jump)flaps.push(s.tick);step(s,jump);}return {s,flaps};}
 test('PostgreSQL: ranking, rate limit, complete API flow and replay integrity',async()=>{
  const db=new PGlite();await db.exec(await readFile(new URL('../schema.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../migration-multiplayer.sql',import.meta.url),'utf8'));
  const sql=async(strings,...values)=>(await db.query(strings.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),values)).rows;
  const handler=createHandler({getDatabase:()=>sql});
  let cookie='';

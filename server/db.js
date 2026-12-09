@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 export function database() {
-  if (!process.env.DATABASE_URL) throw Object.assign(Error('O ranking ainda não foi configurado. É possível jogar no modo treino.'),{status:503});
+  if (!process.env.DATABASE_URL) throw Object.assign(Error('O ranking ainda não foi configurado.'),{status:503});
   return neon(process.env.DATABASE_URL);
 }
 export async function limit(sql, key, max, seconds=60) {
@@ -15,6 +15,6 @@ export async function limit(sql, key, max, seconds=60) {
 export async function top(sql) {
   return sql`SELECT id,name,score FROM (
     SELECT DISTINCT ON(player_id) id,player_id,name,score,created_at FROM natal_runs
-    WHERE version='natal-rank-1' ORDER BY player_id,score DESC,created_at ASC,id ASC
+    WHERE version IN ('natal-rank-1','natal-mp-1') ORDER BY player_id,score DESC,created_at ASC,id ASC
   ) best ORDER BY score DESC,created_at ASC,id ASC LIMIT 5`;
 }
