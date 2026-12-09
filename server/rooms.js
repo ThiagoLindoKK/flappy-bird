@@ -1,5 +1,5 @@
 import { randomUUID, randomBytes } from 'node:crypto';
-import { create, step, HZ, MAX_TICKS, VERSION } from '../public/multi-engine.js';
+import { create, step, HZ, MAX_TICKS, LEGACY_VERSION, VERSION } from '../public/multi-engine.js';
 import { CATALOG, WIN_COINS } from '../public/catalog.js';
 export const fault=(text,status=400)=>Object.assign(Error(text),{status});
 const seed=()=>randomBytes(4).readUInt32BE(0)||1;
@@ -9,8 +9,10 @@ export async function buy(sql,id,itemId){const item=CATALOG.find(i=>i.id===itemI
  if(!rows.length)throw fault('Você já possui este item ou ainda não tem moedas suficientes.');return profile(sql,id);}
 export async function equip(sql,id,ability,antlers,outfit){
  if(outfit!==undefined && (typeof outfit?.hat!=='boolean'||typeof outfit?.sled!=='boolean'))throw fault('Roupa inválida.');
- const selection=outfit===undefined?null:JSON.stringify({hat:outfit.hat,sled:outfit.sled});if(![null,'life','wings','dash'].includes(ability)||typeof antlers!=='boolean')throw fault('Personalização inválida.');await profile(sql,id);
- const rows=await sql`UPDATE natal_profiles SET ability=${ability},antlers=${antlers},outfit=COALESCE(${selection}::jsonb,outfit) WHERE player_id=${id} AND (${ability}::text IS NULL OR owned @> ${JSON.stringify([ability])}::jsonb) AND (NOT ${antlers} OR owned @> '["antlers"]'::jsonb) AND (NOT ${!!outfit?.sled} OR owned @> '["sled"]'::jsonb) RETURNING player_id`;
+ const skin=outfit?.skin;
+ if(skin!=null && !['reindeer','yeti'].includes(skin))throw fault('Skin inválida.');
+ const selection=outfit===undefined?null:JSON.stringify({hat:outfit.hat,sled:outfit.sled,...(skin?{skin}:{})});if(![null,'life','wings','dash'].includes(ability)||typeof antlers!=='boolean')throw fault('Personalização inválida.');await profile(sql,id);
+ const rows=await sql`UPDATE natal_profiles SET ability=${ability},antlers=${antlers},outfit=COALESCE(${selection}::jsonb,outfit) WHERE player_id=${id} AND (${ability}::text IS NULL OR owned @> ${JSON.stringify([ability])}::jsonb) AND (NOT ${antlers} OR owned @> '["antlers"]'::jsonb) AND (NOT ${!!outfit?.sled} OR owned @> '["sled"]'::jsonb) AND (${skin??null}::text IS NULL OR owned @> ${JSON.stringify([skin])}::jsonb) RETURNING player_id`;
  if(!rows.length)throw fault('Compre o item antes de equipar.');return profile(sql,id);}
 export function newRoom(id,name,p,now){return {id:randomUUID(),owner:id,phase:'waiting',seed:seed(),startAt:null,winner:null,createdAt:now,players:[member(id,name,p,now)]};}
 function member(id,name,p,now){return {id,name,ready:false,seen:now,ability:p.ability,antlers:p.antlers,outfit:p.outfit||{},sim:null,flaps:[],actions:[],runId:randomUUID(),disconnected:false};}
@@ -71,7 +73,7 @@ export async function settle(sql,r){if(r.phase!=='finished')return;
  for(const p of r.players){
   // A disconnected run is an interrupted attempt, not a replayable record.
   if(p.disconnected)continue;
-  await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,ability,actions,antlers,outfit) VALUES(${p.runId},${p.id},${p.name},${p.sim.score},${r.seed},${p.sim.tick},${JSON.stringify(p.flaps)}::jsonb,${VERSION},${p.ability},${JSON.stringify(p.actions)}::jsonb,${p.antlers},${JSON.stringify(p.outfit||{})}::jsonb) ON CONFLICT(id) DO NOTHING`;
+  await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,ability,actions,antlers,outfit) VALUES(${p.runId},${p.id},${p.name},${p.sim.score},${r.seed},${p.sim.tick},${JSON.stringify(p.flaps)}::jsonb,${p.sim.version||LEGACY_VERSION},${p.ability},${JSON.stringify(p.actions)}::jsonb,${p.antlers},${JSON.stringify(p.outfit||{})}::jsonb) ON CONFLICT(id) DO NOTHING`;
  }
 }
 export async function roomAction(sql,code,id,action,body,p,now=Date.now()){

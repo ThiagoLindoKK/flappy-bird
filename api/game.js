@@ -26,10 +26,10 @@ return async function handler(req,res) {
       const name=normalizeName(body.name);
       await limit(sql,'start:ip:'+ipKey(req),90);
       await limit(sql,'start:player:'+playerId,30);
-      let seed=randomBytes(4).readUInt32BE(0)||1, ghost=null,version=VERSION,ability=null;
+      let seed=randomBytes(4).readUInt32BE(0)||1, ghost=null,version=multi.VERSION,ability=null;
       if(body.ghostId) {
         if(!uuid(body.ghostId))throw fail('Fantasma inválido.');
-        const rows=await sql`SELECT id,name,score,seed,ticks,flaps,version,ability,actions,antlers,outfit FROM natal_runs WHERE id=${body.ghostId} AND version IN (${VERSION},${multi.VERSION})`;
+        const rows=await sql`SELECT id,name,score,seed,ticks,flaps,version,ability,actions,antlers,outfit FROM natal_runs WHERE id=${body.ghostId} AND version IN (${VERSION},${multi.LEGACY_VERSION},${multi.VERSION})`;
         if(!rows.length) throw fail('Este fantasma não está disponível. Atualize o ranking.',404);
         ghost=rows[0];seed=Number(ghost.seed);ghost.seed=seed;version=ghost.version;ability=ghost.ability;
       }
@@ -43,9 +43,9 @@ return async function handler(req,res) {
     if(action==='submit') {
       await limit(sql,'submit:ip:'+ipKey(req),90);
       let token;try{token=verify(body.token);}catch{throw fail('Partida inválida ou assinatura incorreta.');}
-      if(token.kind!=='run'||![VERSION,multi.VERSION].includes(token.version)||token.playerId!==playerId||!uuid(token.id)||token.expires<Date.now())throw fail('Partida expirada. Inicie um novo voo.');
+      if(token.kind!=='run'||![VERSION,multi.LEGACY_VERSION,multi.VERSION].includes(token.version)||token.playerId!==playerId||!uuid(token.id)||token.expires<Date.now())throw fail('Partida expirada. Inicie um novo voo.');
       if(!Number.isInteger(body.ticks)||body.ticks/HZ*1000>Date.now()-token.issued+2000)throw fail('A duração da partida não confere.');
-      let simulation;try{simulation=token.version===VERSION?validateReplay(token.seed,body.flaps,body.ticks):multi.validateReplay(token.seed,body.flaps,body.ticks,token.ability,body.actions||[]);}catch(e){throw fail(e.message);}
+      let simulation;try{simulation=token.version===VERSION?validateReplay(token.seed,body.flaps,body.ticks):multi.validateReplay(token.seed,body.flaps,body.ticks,token.ability,body.actions||[],token.version);}catch(e){throw fail(e.message);}
       const inserted=await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version,ability,actions,antlers,outfit)
         VALUES(${token.id},${playerId},${token.name},${simulation.score},${token.seed},${body.ticks},${JSON.stringify(body.flaps)}::jsonb,${token.version},${token.ability||null},${JSON.stringify(body.actions||[])}::jsonb,${token.antlers||false},${JSON.stringify(token.outfit||{})}::jsonb)
         ON CONFLICT(id) DO NOTHING RETURNING score`;

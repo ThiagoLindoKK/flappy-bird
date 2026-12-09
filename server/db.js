@@ -15,6 +15,6 @@ export async function limit(sql, key, max, seconds=60) {
 export async function top(sql) {
   return sql`SELECT id,name,score FROM (
     SELECT DISTINCT ON(player_id,lower(name)) id,player_id,name,score,created_at FROM natal_runs
-    WHERE version IN ('natal-rank-1','natal-mp-1') ORDER BY player_id,lower(name),score DESC,created_at ASC,id ASC
+    WHERE version IN ('natal-rank-1','natal-mp-1','natal-mp-2') ORDER BY player_id,lower(name),score DESC,created_at ASC,id ASC
   ) best ORDER BY score DESC,created_at ASC,id ASC LIMIT 5`;
 }

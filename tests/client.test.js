@@ -36,7 +36,7 @@ test('menus, nickname, rank hiding, zero-score saving, shop, lobby and race resu
  await app.beginSolo('previous-record');app.home();el('play').click();await tick();
  assert.deepEqual(starts.slice(-2).map(r=>r.ghostId),['previous-record',null]);
  app.home();
- await app.enterLobby();assert.equal(app.get().mode,'lobby');assert(el('results-board').hidden);assert(!el('lobby-view').classList.contains('hidden'));app.render();app.shop();assert.equal(d.querySelectorAll('.card').length,5);assert.equal(d.querySelectorAll('.tooltip').length,5);
+ await app.enterLobby();assert.equal(app.get().mode,'lobby');assert(el('results-board').hidden);assert(!el('lobby-view').classList.contains('hidden'));app.render();app.shop();assert.equal(d.querySelectorAll('.card').length,7);assert.equal(d.querySelectorAll('.tooltip').length,7);
  const buy=[...d.querySelectorAll('.card button')].find(b=>b.textContent==='20 moedas');await buy.onclick();assert.equal(app.get().wallet.coins,0);app.customize();const equip=[...el('modal-body').querySelectorAll('button')].find(b=>b.textContent.includes('Chifres'));await equip.onclick();assert(app.get().wallet.antlers);
  const clear=el('modal-body').querySelector('[aria-label="Retirar todas as roupas"]');await clear.onclick();
  assert.equal(wallet.antlers,false);assert.equal(wallet.outfit.hat,false);

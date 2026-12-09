@@ -1,4 +1,9 @@
 import { W,H,FLOOR } from './engine.js';
+const creatures={
+ reindeer:['..B.B....B.B....','..BBB....BBB....','...BB....BB.....','.YYBBBBBBBBYYY..','..YBYTTTTTYBY...','...BTTTTTTTB....','...BTTWKTTWKB...','...BTWWKTTWKB...','...BTTTAAAAARR..','...BTTAAAAARRR..','....BAAAAAAAB...','....BRRRRRRB....','...BTTGTTTTB....','...BTTTTTTTB....','....BB...BB.....'],
+ yeti:['...W.......W....','..WNW.....WNW...','..WNNWWWWWNNW...','...WWIWWWIWW....','..WIWWWWWWWIW...','.WIICCCCCCCIIW..','.WWCCKCCCKCCWW..','..WCCCNNNCCCW...','.WIWCCCCCWCWIW..','WIWWWWIWWWWWIWW.','WWIWIWWWIWIWIWW.','.IWWIIIIIIIWWI..','..IWWWIWIWWWI..','...WWWWWWWWW....','...NNNW.WNNN....']
+};
+const fur={B:'#603940',T:'#bc7950',Y:'#e8ac71',A:'#ffda9c',R:'#df394b',G:'#edc35b',W:'#fff9ec',K:'#242c40',I:'#addbed',N:'#527993',C:'#80bace'};
 export function renderer(canvas){const ctx=canvas.getContext('2d');canvas.width=240;canvas.height=360;ctx.setTransform(.5,0,0,.5,0,0);ctx.imageSmoothingEnabled=false;let time=0,runTime=0;
 const sweets=Array.from({length:14},(_,i)=>({x:(i*97)%480,y:(i*137)%720,rot:i,s:.8,kind:i%3}));
 const ink='#303b31';
@@ -29,7 +34,7 @@ const bareBird = [
   '.......KKKK.........','.....KKYYYYKK.......','....KYYYYYYYYK......',
   ...birdPixels.slice(7)
 ];
-function drawSleigh(t) {
+function drawSleigh(t,skin) {
   const deer = [
     '........B.B..','........BBB..','.........KBB.','........KYYYR',
     '..KKKKKKYYY..','BKYYYYYYYYK..','..KYYYYYYK...','...KKKKKK....'
@@ -40,6 +45,13 @@ function drawSleigh(t) {
       const fraction=n/12;
       const sag=Math.sin(fraction*Math.PI)*(5+2*Math.cos(phase));
       rect(9+(x+15-9)*fraction,15+(y+8-15)*fraction+sag,4,2,'#6c3c3a');
+    }
+    if(creatures[skin]){
+      const ice=skin==='yeti';
+      sprite(birdPixels.slice(7),{K:ice?'#426482':ink,Y:ice?'#afe8ff':'#ffd44c',W:'#fffdeb',O:ice?'#7fb6db':'#ff8749'},x,y,1.5);
+      rect(x+1,y+6+Math.round(Math.sin(phase)*3),9,4,ice?'#f3ffff':'#fff1ab');
+      if(ice){rect(x+8,y+17,2,4,'#c8f3ff');rect(x+15,y+16,2,3,'#defaff');}
+      continue;
     }
     sprite(deer,{B:'#674437',K:'#56373a',Y:'#c58251',R:'#e6434e'},x,y,2);
     for(let leg=0;leg<2;leg++){
@@ -54,7 +66,11 @@ function drawSleigh(t) {
     '....KKKKKKKKKK....','.....G......G...G.','..GGGGGGGGGGGGGG..'],
     {K:'#582c41',R:'#bd344b',H:'#fa6a56',G:'#eab84d'},-31,7,3);
 }
-function drawBird(bird,ghost=false,antlers=false,outfit={}){ctx.save();if(ghost)ctx.globalAlpha=.48;ctx.translate(Math.round(bird.x),Math.round(bird.y));ctx.rotate(Math.round(bird.angle*8)/8);sprite(outfit.hat===false?bareBird:birdPixels,{K:ink,R:ghost?'#55a8e8':'#ed4945',W:'#fff9e8',Y:ghost?'#9bf6ec':'#ffd747',O:ghost?'#5dc4e6':'#f26b3e'},-28,-36,3);if(antlers){rect(-20,-54,4,22,'#78482b');rect(-29,-49,13,4,'#78482b');rect(-29,-57,4,12,'#78482b');rect(12,-54,4,22,'#78482b');rect(12,-49,13,4,'#78482b');rect(21,-57,4,12,'#78482b');}let wingY=Math.sin(time*17)>0?0:5;rect(-24,wingY,15,3,ink);rect(-27,wingY+3,18,6,'#fff3aa');rect(-24,wingY+9,12,3,ink);ctx.restore();if(outfit.sled){ctx.save();ctx.translate(bird.x,bird.y);if(ghost)ctx.globalAlpha=.48;drawSleigh(time);ctx.restore();}}
+function drawBird(bird,ghost=false,antlers=false,outfit={}){ctx.save();if(ghost)ctx.globalAlpha=.48;ctx.translate(Math.round(bird.x),Math.round(bird.y));ctx.rotate(Math.round(bird.angle*8)/8);const creature=creatures[outfit.skin];
+if(creature){
+ sprite(creature,fur,-24,-27,3);
+ if(outfit.hat!==false)sprite(birdPixels.slice(0,7),{K:ink,R:'#cc3348',W:'#fff9eb'},-24,-44,2.5);
+}else sprite(outfit.hat===false?bareBird:birdPixels,{K:ink,R:ghost?'#55a8e8':'#ed4945',W:'#fff9e8',Y:ghost?'#9bf6ec':'#ffd747',O:ghost?'#5dc4e6':'#f26b3e'},-28,-36,3);if(antlers){rect(-20,-54,4,22,'#78482b');rect(-29,-49,13,4,'#78482b');rect(-29,-57,4,12,'#78482b');rect(12,-54,4,22,'#78482b');rect(12,-49,13,4,'#78482b');rect(21,-57,4,12,'#78482b');}if(!creature){let wingY=Math.sin(time*17)>0?0:5;rect(-24,wingY,15,3,ink);rect(-27,wingY+3,18,6,'#fff3aa');rect(-24,wingY+9,12,3,ink);}ctx.restore();if(outfit.sled){ctx.save();ctx.translate(bird.x,bird.y);if(ghost)ctx.globalAlpha=.48;drawSleigh(time,outfit.skin);ctx.restore();}}
 function tree(x,y,s=1){ctx.save();ctx.translate(x,y);ctx.scale(s,s);rect(-3,-2,6,14,'#a66e46');for(let i=0;i<4;i++){let w=12+i*12,yy=-66+i*16;rect(-w/2,yy,w,7,'#fffbed');rect(-w/2-5,yy+7,w+10,10,i%2?'#3a9e66':'#55b86c');}rect(-3,-76,6,10,'#ffda58');rect(-6,-73,12,4,'#ffda58');for(let i=0;i<5;i++)rect(-16+i*8,-20-(i%2)*15,4,4,i%2?'#ffdc55':'#ef6052');ctx.restore();}
 function candy(c){ctx.save();ctx.globalAlpha=.27;ctx.translate(Math.round(c.x),Math.round(c.y));ctx.rotate(Math.round(c.rot*4)/4);if(c.kind===0)sprite(['RR.....RR','RRWWWWW RR'.replace(' ',''),'..WRRWW..','RRWWWWWRR','RR.....RR'],{R:'#ed5952',W:'#fffdf1'},-13,-7,3);else if(c.kind===1)sprite(['..BBB..','..BWB..','BBBBBBB','..BBB..','..BWB..','.BB.BB.','.B...B.'],{B:'#bc7944',W:'#fff5e1'},-10,-10,3);else sprite(['.WWWW.','WWRRWW','WR..RW','....WW','....RR','....WW','....RR','....WW'],{W:'#fffdf1',R:'#ee5a55'},-9,-12,3);ctx.restore();}
 function cloud(x,y){rect(x+18,y,42,10,'#eafff7');rect(x+6,y+10,78,10,'#eafff7');rect(x,y+20,102,13,'#eafff7');rect(x+9,y+33,84,5,'#c7f0f0');}
@@ -82,7 +98,7 @@ rect(0,555,480,165,'#e8f7ed');rect(0,567,480,6,'#a1d4d2');for(let i=0;i<5;i++)tr
 for(let i=0;i<18;i++){const x=i*28;rect(x,235+Math.round(Math.sin(i/3)*12),5,7,i%3===0?'#f26060':i%3===1?'#ffe682':'#fff');}
 ctx.save();ctx.translate(outfit.sled?198:240,468);const scale=outfit.sled?1.9:2.4;ctx.scale(scale,scale);drawBird({x:0,y:Math.sin(t*2)*4,angle:0},false,antlers,outfit);ctx.restore();flakes();}
 };}
-const maps={
+const maps={...creatures,
 coin:['....KKKK....','..KKYYYYKK..','.KYYWWYYYYK.','KYYWYKKYYYYK','KYYWYKYYYYYK','KYYWYKYYYYYK','KYYWYKYYYYYK','.KYYYYYYYYK.','..KKYYYYKK..','....KKKK....'],
 life:['..........GG....','..RR..RR..GG....','.RRRRRRRGGGGGG..','RRRRRRRRGGGGGG..','RRRRRRRR..GG....','.RRRRRRR..GG....','..RRRRRRRR......','...RRRRRR.......','....RRRR........','.....RR.........'],
 wings:['.NN..........NN.','NWNN........NNWN','NWWN........NWWN','NWWUN......NUWWN','NWWWUN....NUWWWN','.NUWWUN..NUWWUN.','..NUWWUNNUWWUN..','...NWWUNNUWWN...','....NUUNNUUN....','.....NN..NN.....'],
@@ -95,4 +111,4 @@ dash:['........KKKK....','.......KBBBBK...','WWWW...KBBBBK...','.......KBBBBK...
 check:['..........GG','.........GG.','........GG..','GG.....GG...','.GG...GG....','..GG.GG.....','...GGG......','....G.......'],
 antlers:['.B........B.','.B........B.','BB.B....B.BB','.BBB....BBB.','...B....B...','...B....B...','...BBBBBB...']
 };
-export function icon(canvas,type){const map=maps[type]||maps.coin,c=canvas.getContext('2d');canvas.width=48;canvas.height=48;c.clearRect(0,0,48,48);const palette={N:'#36416b',U:'#92c4df',K:'#304137',Y:'#ffd045',W:'#fffbea',R:'#ec514d',G:'#38bb69',B:'#925c38'},s=Math.floor(42/Math.max(map.length,...map.map(r=>r.length))),left=Math.floor((48-map[0].length*s)/2),top=Math.floor((48-map.length*s)/2);map.forEach((row,y)=>[...row].forEach((v,x)=>{if(palette[v]){c.fillStyle=palette[v];c.fillRect(left+x*s,top+y*s,s,s);}}));}
+export function icon(canvas,type){const map=maps[type]||maps.coin,c=canvas.getContext('2d');canvas.width=48;canvas.height=48;c.clearRect(0,0,48,48);const palette=creatures[type]?fur:{N:'#36416b',U:'#92c4df',K:'#304137',Y:'#ffd045',W:'#fffbea',R:'#ec514d',G:'#38bb69',B:'#925c38'},s=Math.floor(42/Math.max(map.length,...map.map(r=>r.length))),left=Math.floor((48-map[0].length*s)/2),top=Math.floor((48-map.length*s)/2);map.forEach((row,y)=>[...row].forEach((v,x)=>{if(palette[v]){c.fillStyle=palette[v];c.fillRect(left+x*s,top+y*s,s,s);}}));}

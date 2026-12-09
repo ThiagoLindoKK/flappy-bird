@@ -1,5 +1,6 @@
 // Fonte única da física: navegador, fantasma e validação no servidor.
-export const VERSION = 'natal-mp-1';
+export const LEGACY_VERSION = 'natal-mp-1';
+export const VERSION = 'natal-mp-2';
 export const HZ = 120, DT = 1 / HZ, MAX_TICKS = HZ * 600;
 export const W = 480, H = 720, FLOOR = 662;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -7,10 +8,10 @@ function random(s) {
   let n = s.rng; n ^= n << 13; n ^= n >>> 17; n ^= n << 5;
   s.rng = n >>> 0; return s.rng / 4294967296;
 }
-export function create(seed, ability = null) {
+export function create(seed, ability = null, version = VERSION) {
   if (!Number.isInteger(seed) || seed <= 0 || seed > 0xffffffff) throw Error('Seed inválida.');
   if (![null,'life','wings','dash'].includes(ability)) throw Error('Habilidade inválida.');
-  const s = { ability, lifeUsed:false, shield:0, dash:0, cooldown:0, seed, rng: seed, tick: 0, score: 0, alive: true, reason: '', spawn: .4,
+  const s = { version, ability, lifeUsed:false, shield:0, dash:0, cooldown:0, seed, rng: seed, tick: 0, score: 0, alive: true, reason: '', spawn: .4,
     previousCenter: 330, nextHigh: false, pipes: [], bird: { x: 136, y: 310, vy: 0, r: 16, angle: 0 } };
   s.nextHigh = random(s) < .5; return s;
 }
@@ -34,7 +35,7 @@ export function step(s, flap = false, dash = false) {
   const float=s.ability==='wings' && b.vy>0;
   b.vy = Math.min(b.vy + (float?600:1330) * DT, float?300:650); b.y += b.vy * DT;
   b.angle += (clamp(b.vy / 650, -.5, 1.15) - b.angle) * DT * 10;
-  const speed = 215 + Math.min(s.score * 2.5, 65);
+  const speed = s.version === VERSION ? 180 : 215 + Math.min(s.score * 2.5, 65);
   s.spawn -= DT;
   if (s.spawn <= 0) {
     const gap = 176 - Math.min(s.score * .65, 22), c = center(s);
@@ -58,7 +59,7 @@ export function step(s, flap = false, dash = false) {
   s.tick++;
   if (s.tick >= MAX_TICKS) { s.alive = false; s.reason = 'limit'; }
 }
-export function validateReplay(seed, flaps, ticks, ability=null, actions=[]) {
+export function validateReplay(seed, flaps, ticks, ability=null, actions=[], version=VERSION) {
   if (!Number.isInteger(ticks) || ticks < 1 || ticks > MAX_TICKS || !Array.isArray(flaps) || flaps.length > 12000 || flaps[0] !== 0)
     throw Error('Gravação inválida.');
   let prev = -1;
@@ -68,7 +69,7 @@ export function validateReplay(seed, flaps, ticks, ability=null, actions=[]) {
   }
   if(!Array.isArray(actions)||actions.length>1200)throw Error('Ações inválidas.');
   let last=-1;for(const tick of actions){if(!Number.isInteger(tick)||tick<=last||tick>=ticks)throw Error('Ações inválidas.');last=tick;}
-  const s = create(seed,ability); let i = 0, a=0;
+  const s = create(seed,ability,version); let i = 0, a=0;
   while (s.alive && s.tick < ticks) {
     const jump = flaps[i] === s.tick;
     if (jump) i++;

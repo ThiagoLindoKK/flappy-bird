@@ -21,4 +21,10 @@ test('Postgres: migration, concurrent joins, idempotent rewards, atomic purchase
  const equipped=await equip(sql,ids[0],null,false,{hat:false,sled:true});
  assert.deepEqual(equipped.outfit,{hat:false,sled:true});
  assert.equal(equipped.coins,0);
+ for(const skin of ['reindeer','yeti']){
+   await assert.rejects(()=>equip(sql,ids[0],null,false,{hat:false,sled:true,skin}));
+   await sql`UPDATE natal_profiles SET coins=20 WHERE player_id=${ids[0]}`;
+   await buy(sql,ids[0],skin);
+   assert.equal((await equip(sql,ids[0],null,false,{hat:false,sled:true,skin})).outfit.skin,skin);
+ }
  await sql`INSERT INTO natal_runs(id,player_id,name,score,seed,ticks,flaps,version) VALUES(${randomUUID()},${ids[1]},'Zero',0,1,100,'[0]'::jsonb,'natal-rank-1')`;}finally{await db.close();}});
