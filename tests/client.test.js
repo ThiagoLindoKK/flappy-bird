@@ -29,13 +29,14 @@ test('menus, nickname, rank hiding, zero-score saving, shop, lobby and race resu
  const sandbox={console,solo,multi,renderer,icon,CATALOG,window:w,document:d,localStorage:w.localStorage,Math,Date:Clock,performance:{now:()=>clock},AbortController,fetch,structuredClone,requestAnimationFrame(){},setTimeout:()=>1,clearTimeout(){}};
  vm.createContext(sandbox);vm.runInContext(source,sandbox);await tick();const app=sandbox.inspect,el=id=>d.getElementById(id);el('nickname').value='Noel';
  assert.equal(el('nickname').closest('.identity')!==null,true);assert.equal(d.querySelector('#practice'),null);
- await app.beginSolo();assert(d.body.classList.contains('in-flight'));for(let i=0;i<362;i++)app.update(solo.DT);assert.equal(app.get().mode,'solo');
+ assert(el('results-board').hidden);assert(el('results-board').contains(el('rank')));
+ await app.beginSolo();assert(el('results-board').hidden);assert(d.body.classList.contains('in-flight'));for(let i=0;i<362;i++)app.update(solo.DT);assert.equal(app.get().mode,'solo');
  for(let i=0;i<1000&&app.get().mode==='solo';i++){app.update(solo.DT);app.render();}
- await tick();assert.equal(app.get().mode,'soloOver');assert.equal(saved.length,1);assert.equal(solo.validateReplay(1,saved[0].flaps,saved[0].ticks).score,0);assert(!d.body.classList.contains('in-flight'));
+ await tick();assert.equal(app.get().mode,'soloOver');assert(!el('results-board').hidden);assert.equal(el('result-points').textContent,'0');assert.equal(saved.length,1);assert.equal(solo.validateReplay(1,saved[0].flaps,saved[0].ticks).score,0);assert(!d.body.classList.contains('in-flight'));
  await app.beginSolo('previous-record');app.home();el('play').click();await tick();
  assert.deepEqual(starts.slice(-2).map(r=>r.ghostId),['previous-record',null]);
  app.home();
- await app.enterLobby();assert.equal(app.get().mode,'lobby');assert(!el('lobby-view').classList.contains('hidden'));app.render();app.shop();assert.equal(d.querySelectorAll('.card').length,5);assert.equal(d.querySelectorAll('.tooltip').length,5);
+ await app.enterLobby();assert.equal(app.get().mode,'lobby');assert(el('results-board').hidden);assert(!el('lobby-view').classList.contains('hidden'));app.render();app.shop();assert.equal(d.querySelectorAll('.card').length,5);assert.equal(d.querySelectorAll('.tooltip').length,5);
  const buy=[...d.querySelectorAll('.card button')].find(b=>b.textContent==='20 moedas');await buy.onclick();assert.equal(app.get().wallet.coins,0);app.customize();const equip=[...el('modal-body').querySelectorAll('button')].find(b=>b.textContent.includes('Chifres'));await equip.onclick();assert(app.get().wallet.antlers);
  const clear=el('modal-body').querySelector('[aria-label="Retirar todas as roupas"]');await clear.onclick();
  assert.equal(wallet.antlers,false);assert.equal(wallet.outfit.hat,false);
@@ -44,6 +45,6 @@ test('menus, nickname, rank hiding, zero-score saving, shop, lobby and race resu
  app.roomsMenu();assert(el('modal-body').textContent.includes('Criar sala'));assert(el('modal-body').textContent.includes('Entrar'));
  const r={code:'ABC123',id:'match',owner:'p1',you:'p1',phase:'racing',startAt:clock+4000,serverNow:clock,seed:1,winner:null,players:[{id:'p1',name:'Noel',ability:null,antlers:true,sim:multi.create(1)},{id:'p2',name:'Rena',ability:null,antlers:false,sim:multi.create(1)}]};app.acceptRoom({room:r,profile:wallet});assert.equal(app.get().mode,'race');assert.equal(el('alive').textContent,'2/2');clock+=4500;app.raceStep();app.render();assert(app.get().game.tick>0);
  r.players[1].sim.alive=false;r.serverNow=clock;app.acceptRoom({room:r,profile:wallet});assert.equal(el('alive').textContent,'1/2');assert(d.querySelector('.mini.dead'));assert.equal(app.get().mode,'race');
- r.phase='finished';r.winner='p1';r.players[0].sim.alive=false;app.acceptRoom({room:r,profile:{...wallet,coins:10}});assert.equal(app.get().mode,'result');assert(el('title').textContent.includes('VENCEU'));assert.equal(app.get().wallet.coins,10);
+ r.phase='finished';r.winner='p1';r.players[0].sim.alive=false;app.acceptRoom({room:r,profile:{...wallet,coins:10}});assert.equal(app.get().mode,'result');assert(!el('results-board').hidden);assert(el('title').textContent.includes('VENCEU'));assert.equal(app.get().wallet.coins,10);
  await tick();await w.happyDOM.close();
 });

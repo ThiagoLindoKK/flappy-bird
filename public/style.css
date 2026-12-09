@@ -25,3 +25,34 @@ body[data-colors="mono"] main,body[data-colors="mono"] dialog{filter:brightness(
 body[data-text="large"] :is(button,select,label,td,th,p,small,.tooltip,.setting,.code-input,.identity input){font-size:16px!important}
 body[data-text="large"] .hud small,body[data-text="large"] .identity label{font-size:11px!important}
 body[data-text="large"] .identity{max-width:33%}body[data-text="large"] .hud{gap:4px}
+
+/* O placar faz parte do menu de fim de voo. */
+.layout{display:block;max-width:470px;margin:auto}
+.results-board[hidden]{display:none}
+.game-over .layout{max-width:680px}
+.game-over .stage{aspect-ratio:auto}
+.game-over #game{position:absolute;inset:0;object-fit:cover}
+.game-over :is(.identity,.hud,.race-note,.hint,#tag){display:none}
+.game-over .overlay{position:relative;inset:auto;min-height:min(75vh,650px);padding:60px 18px 28px;background:#162839bc}
+.game-over .panel{position:static;max-height:none;overflow:visible;border:0;box-shadow:none;background:none;padding:0}
+.game-over .panel h1{margin:10px 0 22px;color:#ff7361;font-size:clamp(36px,8vw,58px);line-height:1;text-shadow:3px 0 #fff7da,-3px 0 #fff7da,0 -3px #fff7da,0 4px #652c3e,3px 6px #251c30}
+.game-over #description{color:#fff8da}.game-over #description:empty{display:none}
+.results-board{display:grid;grid-template-columns:minmax(120px,.75fr) minmax(0,1.55fr);gap:10px;align-items:stretch}
+.results-board .scorecard,.results-board #rank{border:4px solid #684333;box-shadow:inset 0 0 0 3px #fff7df,3px 4px #252032;background:#ffeac4;padding:12px;color:#442f39;min-width:0}
+.scorecard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#result-player{overflow-wrap:anywhere;max-width:100%}
+.rosette{background:#f4b745;color:#624026;border:4px solid #86562e;box-shadow:inset 0 0 0 3px #ffe591,3px 3px #bd7550;padding:6px 10px;font-size:26px}
+.scorecard dl{margin:0;display:flex;flex-direction:column;gap:15px}.scorecard dt{text-transform:uppercase;font-size:11px}.scorecard dd{margin:3px 0;font-size:28px}
+.results-board caption{color:#842e3c;text-align:center;font-size:18px;padding:6px 0 10px}
+.results-board td,.results-board th{padding:5px 2px;border-color:#d5b487}.results-board tbody tr:nth-child(even){background:#f4d8ab}
+.results-board #refresh-rank{color:#5e402f;min-height:30px}
+.game-over .buttons{justify-content:center;margin:20px auto 0;max-width:310px}
+.game-over #play{background:#23764c;color:#fff8da;font-size:17px}
+.game-over #back-home{position:absolute;top:10px;left:12px;width:auto;margin:0;background:#ffd16a}
+.game-over :is(#rematch,#watch){width:auto;margin:9px auto 0;padding:8px 12px}
+@media(max-width:560px){
+ .game-over .overlay{padding:52px 9px 15px}.game-over .layout{max-width:440px}
+ .results-board{grid-template-columns:minmax(0,1fr)}
+ .results-board .scorecard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;text-align:left;padding:9px}
+ .scorecard dl{flex-direction:row;gap:10px}.scorecard dd{font-size:21px}.rosette{font-size:17px;padding:3px 7px}
+}
